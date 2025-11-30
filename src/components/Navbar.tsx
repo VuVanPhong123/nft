@@ -147,14 +147,6 @@ export const Navbar: React.FC = () => {
                     Create Wallet
                   </Link>
                 </div>
-
-                {/* Legacy Wallet Connect - Optional */}
-                <button
-                  onClick={connectWallet}
-                  className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition-colors text-sm"
-                >
-                  Connect Wallet
-                </button>
               </div>
             )}
           </div>
