@@ -1,16 +1,43 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Card } from '../../src/components/ui/Card';
 import { Button } from '../../src/components/ui/Button';
 import { useLottery } from '../../src/hooks/useLottery';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { LotteryStatus } from '../../src/types/lottery';
+import { LocalStorageService } from '../../src/services/localStorageService';
+import { Operator } from '../../src/types/operator';
 
 const OperatorDashboard = () => {
   const { lotteries, loading, error } = useLottery();
-  const { currentUser } = useAuth();
+  const { currentUser, refreshBalance } = useAuth();
+  const [operators, setOperators] = useState<Operator[]>([]);
+  const [currentOperator, setCurrentOperator] = useState<Operator | null>(null);
+
+  // Load operators data từ localStorage
+  useEffect(() => {
+    const loadOperatorsData = () => {
+      const operatorsData = LocalStorageService.getItem<Operator[]>('operators', []);
+      setOperators(operatorsData);
+      
+      if (currentUser) {
+        const operator = operatorsData.find(op => op.address === currentUser.address);
+        setCurrentOperator(operator || null);
+      }
+    };
+
+    loadOperatorsData();
+    
+    // Set up interval để refresh data mỗi 2 giây
+    const interval = setInterval(() => {
+      loadOperatorsData();
+      refreshBalance(); // Refresh balance từ AuthContext
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [currentUser, refreshBalance]);
 
   // Hiển thị loading state
   if (loading) {
@@ -75,11 +102,11 @@ const OperatorDashboard = () => {
     return sum + (lottery.totalTickets * lottery.ticketPrice);
   }, 0);
 
-  const totalFeeEarned = operatorLotteries.reduce((sum, lottery) => {
-    const ticketRevenue = lottery.totalTickets * lottery.ticketPrice;
-    const operatorFee = ticketRevenue * (lottery.feePercent / 100);
-    return sum + operatorFee;
-  }, 0);
+  // Sử dụng totalFeeEarned thực tế từ operator data
+  const totalFeeEarned = currentOperator?.totalFeeEarned || 0;
+
+  // Sử dụng balance thực tế từ currentUser
+  const actualBalance = currentUser?.balance || 0;
 
   const stats = [
     {
@@ -104,11 +131,11 @@ const OperatorDashboard = () => {
       icon: '💸'
     },
     {
-      title: 'Active Lotteries',
-      value: operatorLotteries.filter(l => l.status === 'open').length,
-      description: 'Currently running',
-      color: 'orange',
-      icon: '🎯'
+      title: 'Wallet Balance',
+      value: `${actualBalance.toFixed(4)} ETH`,
+      description: 'Current balance',
+      color: 'green',
+      icon: '⚡'
     }
   ];
 
@@ -146,6 +173,9 @@ const OperatorDashboard = () => {
               <p className="text-sm font-mono text-gray-900">
                 {currentUser.address.slice(0, 8)}...{currentUser.address.slice(-6)}
               </p>
+              <p className="text-sm text-green-600 font-medium">
+                Balance: {actualBalance.toFixed(4)} ETH
+              </p>
             </div>
           </div>
         </div>
@@ -160,7 +190,12 @@ const OperatorDashboard = () => {
                   <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
                   <p className="text-xs text-gray-500 mt-1">{stat.description}</p>
                 </div>
-                <div className={`w-12 h-12 bg-${stat.color}-100 rounded-lg flex items-center justify-center`}>
+                <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
+                  stat.color === 'blue' ? 'bg-blue-100' :
+                  stat.color === 'green' ? 'bg-green-100' :
+                  stat.color === 'purple' ? 'bg-purple-100' :
+                  'bg-orange-100'
+                }`}>
                   <span className="text-xl">{stat.icon}</span>
                 </div>
               </div>
@@ -175,13 +210,27 @@ const OperatorDashboard = () => {
               <h3 className="text-lg font-semibold text-gray-900">Quick Actions</h3>
               <p className="text-gray-600">Manage your lottery operations</p>
             </div>
-            <Link href="/operator/create">
-              <Button 
-                className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium"
+            <div className="flex space-x-3">
+              <button 
+                onClick={() => {
+                  refreshBalance();
+                  const operatorsData = LocalStorageService.getItem<Operator[]>('operators', []);
+                  setOperators(operatorsData);
+                  const operator = operatorsData.find(op => op.address === currentUser.address);
+                  setCurrentOperator(operator || null);
+                }}
+                className="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors font-medium"
               >
-                Create New Lottery
-              </Button>
-            </Link>
+                🔄 Refresh
+              </button>
+              <Link href="/operator/create">
+                <Button 
+                  className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                >
+                  Create New Lottery
+                </Button>
+              </Link>
+            </div>
           </div>
         </Card>
 
@@ -265,6 +314,25 @@ const OperatorDashboard = () => {
             </div>
           )}
         </Card>
+
+        {/* Debug Info (chỉ hiển thị trong development) */}
+        {process.env.NODE_ENV === 'development' && (
+          <Card className="p-6 mt-8 bg-yellow-50 border-yellow-200">
+            <h3 className="text-lg font-semibold text-yellow-800 mb-4">Debug Information</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+              <div>
+                <p><strong>Current Operator:</strong> {currentOperator?.address}</p>
+                <p><strong>Total Fee Earned:</strong> {currentOperator?.totalFeeEarned} ETH</p>
+                <p><strong>Total Revenue:</strong> {currentOperator?.totalRevenue} ETH</p>
+              </div>
+              <div>
+                <p><strong>User Balance:</strong> {currentUser?.balance} ETH</p>
+                <p><strong>Operator Lotteries:</strong> {operatorLotteries.length}</p>
+                <p><strong>All Operators Count:</strong> {operators.length}</p>
+              </div>
+            </div>
+          </Card>
+        )}
       </div>
     </div>
   );

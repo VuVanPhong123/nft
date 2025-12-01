@@ -1,4 +1,3 @@
-// /src/contexts/AuthContext.tsx
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
@@ -19,7 +18,8 @@ interface AuthContextType {
   register: () => Wallet;
   logout: () => void;
   updateBalance: (address: string, newBalance: number) => void;
-  refreshWallets: () => void; // Thêm hàm refresh
+  refreshWallets: () => void;
+  refreshBalance: () => void; // Thêm hàm refreshBalance
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -128,6 +128,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadData();
   };
 
+  // Thêm hàm refreshBalance
+  const refreshBalance = () => {
+    console.log('Refreshing balance data');
+    loadData();
+  };
+
   return (
     <AuthContext.Provider value={{
       currentUser,
@@ -136,7 +142,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       register,
       logout,
       updateBalance,
-      refreshWallets // Thêm vào context
+      refreshWallets,
+      refreshBalance // Thêm vào context
     }}>
       {children}
     </AuthContext.Provider>

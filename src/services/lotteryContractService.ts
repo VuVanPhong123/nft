@@ -266,6 +266,7 @@ export class LotteryContractService {
   }
 
   // Cập nhật thống kê operator
+  // SỬA LẠI HÀM updateOperatorStats
   private updateOperatorStats(operatorAddress: string, deposit: number, feeEarned: number): void {
     const operators = LocalStorageService.getItem<Operator[]>('operators', []);
     let operator = operators.find(op => op.address === operatorAddress);
@@ -281,9 +282,16 @@ export class LotteryContractService {
       operators.push(operator);
     }
 
-    operator.totalLottery += 1;
-    operator.totalRevenue += deposit;
+    // 👉 CHỈ TĂNG totalLottery KHI CÓ DEPOSIT (tạo lottery mới)
+    if (deposit > 0) {
+      operator.totalLottery += 1;
+      operator.totalRevenue += deposit;
+    }
+
+    // 👉 LUÔN CỘNG FEE EARNED
     operator.totalFeeEarned += feeEarned;
+
+    console.log(`💰 Operator ${operatorAddress} received fee: ${feeEarned}, total: ${operator.totalFeeEarned}`); // Debug log
 
     LocalStorageService.setItem('operators', operators);
   }
@@ -327,7 +335,7 @@ export class LotteryContractService {
 
     // Cập nhật phí cho operator
     this.updateOperatorStats(lottery.operator, 0, operatorFee);
-
+    this.addOperatorFeeToBalance(lottery.operator, operatorFee);
     LocalStorageService.setItem('lotteries', lotteries);
 
     // Tạo ticket
@@ -510,5 +518,44 @@ export class LotteryContractService {
   // Thêm phương thức để lấy operators
   public getOperators(): Operator[] {
     return LocalStorageService.getItem<Operator[]>('operators', []);
+  }
+  // THÊM HÀM NÀY VÀO lotteryContractService.ts
+  public debugOperatorStats(operatorAddress: string): void {
+    const operators = LocalStorageService.getItem<Operator[]>('operators', []);
+    const operator = operators.find(op => op.address === operatorAddress);
+
+    console.log('🔍 Operator Stats Debug:');
+    console.log('All operators:', operators);
+    console.log('Target operator:', operator);
+    console.log('Operator found:', !!operator);
+
+    if (operator) {
+      console.log('Total Fee Earned:', operator.totalFeeEarned);
+      console.log('Total Lottery:', operator.totalLottery);
+      console.log('Total Revenue:', operator.totalRevenue);
+    }
+  }
+  private addOperatorFeeToBalance(operatorAddress: string, feeAmount: number): void {
+    console.log(`💰 Adding operator fee ${feeAmount} ETH to ${operatorAddress}`);
+
+    const wallets = LocalStorageService.getItem<Wallet[]>('wallets', []);
+    const updatedWallets = wallets.map(wallet => {
+      if (wallet.address === operatorAddress) {
+        const newBalance = wallet.balance + feeAmount;
+        console.log(`💰 Updated operator balance: ${wallet.balance} -> ${newBalance} ETH`);
+        return { ...wallet, balance: newBalance };
+      }
+      return wallet;
+    });
+
+    LocalStorageService.setItem('wallets', updatedWallets);
+
+    // Cập nhật currentUser nếu operator đang đăng nhập
+    const currentUser = LocalStorageService.getItem<Wallet | null>('currentUser', null);
+    if (currentUser && currentUser.address === operatorAddress) {
+      currentUser.balance += feeAmount;
+      LocalStorageService.setItem('currentUser', currentUser);
+      console.log(`💰 Updated currentUser balance: ${currentUser.balance} ETH`);
+    }
   }
 }
